@@ -32,6 +32,7 @@
     --danger-soft:#FBDEDD;
     --danger-ink:#5C1512;
     --gold:#6E6670;
+    --gauge-fill:#8ED4EC;
     --shadow: 0 1px 2px rgba(80,55,65,.08), 0 10px 26px rgba(80,55,65,.12);
   }
 
@@ -259,6 +260,25 @@
     font-size:13px;
     color:var(--ink-soft);
   }
+
+  .gauge-card-title{ font-size:12.5px; font-weight:700; letter-spacing:.06em; color:var(--ink-soft); margin:0 0 4px; }
+  .gauge-card-sub{ font-size:12px; color:var(--ink-soft); margin:0 0 12px; }
+  .gauge-legend{ display:flex; gap:14px; font-size:11px; color:var(--ink-soft); margin-bottom:10px; }
+  .gauge-legend span{ display:inline-flex; align-items:center; gap:4px; }
+  .gauge-legend-dot{ width:8px; height:8px; border-radius:999px; display:inline-block; flex:0 0 auto; }
+  .gauge-legend-dot.c7{ background:var(--gauge-fill); }
+  .gauge-legend-dot.c3{ background:var(--gauge-fill); }
+  .gauge-list{ display:flex; flex-direction:column; gap:10px; }
+  .gauge-row{ display:flex; align-items:center; gap:8px; }
+  .gauge-range-label{ flex:0 0 72px; font-size:11px; font-weight:700; color:var(--ink-soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .gauge-pair{ flex:1 1 auto; display:flex; gap:10px; min-width:0; }
+  .gauge-item{ flex:1 1 0; display:flex; align-items:center; gap:6px; min-width:0; }
+  .gauge-item-label{ flex:0 0 auto; font-size:10.5px; font-weight:700; color:var(--ink-soft); }
+  .gauge-track{ flex:1 1 auto; height:7px; border-radius:999px; background:var(--surface-alt); overflow:hidden; min-width:20px; }
+  .gauge-fill{ height:100%; border-radius:999px; transition:width .25s ease; }
+  .gauge-fill-7{ background:var(--gauge-fill); }
+  .gauge-fill-3{ background:var(--gauge-fill); }
+  .gauge-item-count{ flex:0 0 auto; font-size:10px; color:var(--ink-soft); font-variant-numeric:tabular-nums; white-space:nowrap; min-width:38px; text-align:right; }
 
   .btn{
     font:inherit;
@@ -800,20 +820,29 @@
         <fieldset>
           <legend>解答モードを選ぶ</legend>
           <div class="pill-group" id="modeGroup">
-            <input type="radio" name="mode" id="modeNormal" value="normal" checked>
-            <label for="modeNormal">マイペース</label>
-            <input type="radio" name="mode" id="modeTimed7" value="timed7">
+            <input type="radio" name="mode" id="modeTimed7" value="timed7" checked>
             <label for="modeTimed7">7秒</label>
             <input type="radio" name="mode" id="modeTimed5" value="timed5">
             <label for="modeTimed5">5秒</label>
             <input type="radio" name="mode" id="modeTimed3" value="timed3">
             <label for="modeTimed3">3秒</label>
+            <input type="radio" name="mode" id="modeNormal" value="normal">
+            <label for="modeNormal">マイペース</label>
           </div>
         </fieldset>
         <p class="mode-hint">7秒／5秒／3秒判断モードは、1問ごとに制限時間内に六択から選ぶ瞬発力トレーニングです。時間切れは不正解として扱われます。</p>
       </div>
 
       <button type="button" class="btn btn-primary" id="startBtn">この範囲でテストを始める</button>
+    </div>
+    <div class="card gauge-card">
+      <p class="gauge-card-title">100語ごとの仕上がり度</p>
+      <p class="gauge-card-sub">各単語が7秒モード／3秒モードで2回連続正解すると、その区間のゲージが進みます。</p>
+      <div class="gauge-legend">
+        <span><span class="gauge-legend-dot c7"></span>7秒クリア</span>
+        <span><span class="gauge-legend-dot c3"></span>3秒クリア</span>
+      </div>
+      <div class="gauge-list" id="gaugeList"></div>
     </div>
   </section>
 
@@ -904,14 +933,14 @@
         <fieldset>
           <legend>解答モードを選ぶ</legend>
           <div class="pill-group" id="weakModeGroup">
-            <input type="radio" name="weakMode" id="weakModeNormal" value="normal" checked>
-            <label for="weakModeNormal">マイペース</label>
-            <input type="radio" name="weakMode" id="weakModeTimed7" value="timed7">
+            <input type="radio" name="weakMode" id="weakModeTimed7" value="timed7" checked>
             <label for="weakModeTimed7">7秒</label>
             <input type="radio" name="weakMode" id="weakModeTimed5" value="timed5">
             <label for="weakModeTimed5">5秒</label>
             <input type="radio" name="weakMode" id="weakModeTimed3" value="timed3">
             <label for="weakModeTimed3">3秒</label>
+            <input type="radio" name="weakMode" id="weakModeNormal" value="normal">
+            <label for="weakModeNormal">マイペース</label>
           </div>
         </fieldset>
       </div>
@@ -1559,6 +1588,81 @@ function updateSelectionSummary(){
   } else {
     cap.hidden = true;
   }
+  renderGauges();
+}
+
+/* ---------- 仕上がり度ゲージ (per-word 7秒/3秒 clear tracking, persisted to this browser's localStorage) ----------
+   A word is marked "7秒クリア" once it has been answered correctly twice in a
+   row while in 7秒モード, and "3秒クリア" the same way for 3秒モード. The
+   streak counter resets to 0 on a wrong answer (or a timeout) in that mode,
+   but once a word is cleared it stays cleared even if missed again later —
+   it is a one-time badge, not a current-status flag. The 100語ごとのゲージ
+   on the setup screen reads this store to show how many words in each
+   100-word block have been cleared at each speed. */
+const CLEAR_STORE_KEY = 'leapClearProgress';
+const CLEAR_STREAK_GOAL = 2;
+const GAUGE_BLOCK_SIZE = 100;
+function loadClearStore(){
+  try{
+    const raw = localStorage.getItem(CLEAR_STORE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  }catch(e){ return {}; }
+}
+function saveClearStore(store){
+  try{ localStorage.setItem(CLEAR_STORE_KEY, JSON.stringify(store)); }catch(e){}
+}
+function recordClearProgress(word, mode, isCorrect){
+  if(mode!=='timed7' && mode!=='timed3') return;
+  const streakKey = mode==='timed7' ? 's7' : 's3';
+  const clearKey = mode==='timed7' ? 'c7' : 'c3';
+  const store = loadClearStore();
+  const key = String(word.no);
+  if(!store[key]) store[key] = {s7:0, c7:false, s3:0, c3:false};
+  const rec = store[key];
+  if(isCorrect){
+    rec[streakKey] = (rec[streakKey]||0) + 1;
+    if(rec[streakKey] >= CLEAR_STREAK_GOAL) rec[clearKey] = true;
+  } else {
+    rec[streakKey] = 0;
+  }
+  saveClearStore(store);
+}
+function renderGauges(){
+  const area = $('gaugeList');
+  if(!area) return;
+  const store = loadClearStore();
+  area.innerHTML = '';
+  for(let start=1; start<=TOTAL_WORDS; start+=GAUGE_BLOCK_SIZE){
+    const end = Math.min(start+GAUGE_BLOCK_SIZE-1, TOTAL_WORDS);
+    const blockSize = end-start+1;
+    let c7n = 0, c3n = 0;
+    for(let no=start; no<=end; no++){
+      const rec = store[String(no)];
+      if(rec){
+        if(rec.c7) c7n++;
+        if(rec.c3) c3n++;
+      }
+    }
+    const pct7 = Math.round((c7n/blockSize)*100);
+    const pct3 = Math.round((c3n/blockSize)*100);
+    const row = document.createElement('div');
+    row.className = 'gauge-row';
+    row.innerHTML =
+      `<span class="gauge-range-label">${start}〜${end}</span>`+
+      `<div class="gauge-pair">`+
+        `<div class="gauge-item">`+
+          `<span class="gauge-item-label">7秒</span>`+
+          `<div class="gauge-track"><div class="gauge-fill gauge-fill-7" style="width:${pct7}%"></div></div>`+
+          `<span class="gauge-item-count">${c7n}/${blockSize}</span>`+
+        `</div>`+
+        `<div class="gauge-item">`+
+          `<span class="gauge-item-label">3秒</span>`+
+          `<div class="gauge-track"><div class="gauge-fill gauge-fill-3" style="width:${pct3}%"></div></div>`+
+          `<span class="gauge-item-count">${c3n}/${blockSize}</span>`+
+        `</div>`+
+      `</div>`;
+    area.appendChild(row);
+  }
 }
 
 function pickBalancedPosition(){
@@ -1740,6 +1844,7 @@ function showCorrectAnswerCallout(){
 }
 
 function finalizeAnswer(word, isCorrect){
+  recordClearProgress(word, answerMode, isCorrect);
   if(isCorrect){
     correctCount++;
     if(isWeakMode) weakSessionCorrectOnce.add(word.no);
