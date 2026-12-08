@@ -260,25 +260,6 @@
     color:var(--ink-soft);
   }
 
-  .gauge-card-title{ font-size:12.5px; font-weight:700; letter-spacing:.06em; color:var(--ink-soft); margin:0 0 4px; }
-  .gauge-card-sub{ font-size:12px; color:var(--ink-soft); margin:0 0 12px; }
-  .gauge-legend{ display:flex; gap:14px; font-size:11px; color:var(--ink-soft); margin-bottom:10px; }
-  .gauge-legend span{ display:inline-flex; align-items:center; gap:4px; }
-  .gauge-legend-dot{ width:8px; height:8px; border-radius:999px; display:inline-block; flex:0 0 auto; }
-  .gauge-legend-dot.c7{ background:var(--accent); }
-  .gauge-legend-dot.c3{ background:var(--gold); }
-  .gauge-list{ display:flex; flex-direction:column; gap:10px; }
-  .gauge-row{ display:flex; align-items:center; gap:8px; }
-  .gauge-range-label{ flex:0 0 72px; font-size:11px; font-weight:700; color:var(--ink-soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .gauge-pair{ flex:1 1 auto; display:flex; gap:10px; min-width:0; }
-  .gauge-item{ flex:1 1 0; display:flex; align-items:center; gap:6px; min-width:0; }
-  .gauge-item-label{ flex:0 0 auto; font-size:10.5px; font-weight:700; color:var(--ink-soft); }
-  .gauge-track{ flex:1 1 auto; height:7px; border-radius:999px; background:var(--surface-alt); overflow:hidden; min-width:20px; }
-  .gauge-fill{ height:100%; border-radius:999px; transition:width .25s ease; }
-  .gauge-fill-7{ background:var(--accent); }
-  .gauge-fill-3{ background:var(--gold); }
-  .gauge-item-count{ flex:0 0 auto; font-size:10px; color:var(--ink-soft); font-variant-numeric:tabular-nums; white-space:nowrap; min-width:38px; text-align:right; }
-
   .btn{
     font:inherit;
     font-weight:700;
@@ -561,6 +542,27 @@
     to{ transform:translateY(112vh) rotate(360deg); opacity:.85; }
   }
 
+  .sparkle-layer{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    overflow:hidden;
+    z-index:51;
+  }
+  .sparkle-piece{
+    position:absolute;
+    opacity:0;
+    line-height:1;
+    animation:sparkle-pop 1.3s ease-out forwards;
+    filter:drop-shadow(0 0 4px rgba(255,255,255,.8));
+  }
+  @keyframes sparkle-pop{
+    0%{ transform:scale(0) rotate(0deg); opacity:0; }
+    30%{ transform:scale(1.25) rotate(18deg); opacity:1; }
+    60%{ transform:scale(0.95) rotate(-12deg); opacity:1; }
+    100%{ transform:scale(0.5) rotate(6deg); opacity:0; }
+  }
+
   .report-link-row{
     display:flex;
     justify-content:flex-end;
@@ -798,29 +800,20 @@
         <fieldset>
           <legend>解答モードを選ぶ</legend>
           <div class="pill-group" id="modeGroup">
-            <input type="radio" name="mode" id="modeTimed7" value="timed7" checked>
+            <input type="radio" name="mode" id="modeNormal" value="normal" checked>
+            <label for="modeNormal">マイペース</label>
+            <input type="radio" name="mode" id="modeTimed7" value="timed7">
             <label for="modeTimed7">7秒</label>
             <input type="radio" name="mode" id="modeTimed5" value="timed5">
             <label for="modeTimed5">5秒</label>
             <input type="radio" name="mode" id="modeTimed3" value="timed3">
             <label for="modeTimed3">3秒</label>
-            <input type="radio" name="mode" id="modeNormal" value="normal">
-            <label for="modeNormal">マイペース</label>
           </div>
         </fieldset>
         <p class="mode-hint">7秒／5秒／3秒判断モードは、1問ごとに制限時間内に六択から選ぶ瞬発力トレーニングです。時間切れは不正解として扱われます。</p>
       </div>
 
       <button type="button" class="btn btn-primary" id="startBtn">この範囲でテストを始める</button>
-    </div>
-    <div class="card gauge-card">
-      <p class="gauge-card-title">100語ごとの仕上がり度</p>
-      <p class="gauge-card-sub">各単語が7秒モード／3秒モードで2回連続正解すると、その区間のゲージが進みます。</p>
-      <div class="gauge-legend">
-        <span><span class="gauge-legend-dot c7"></span>7秒クリア</span>
-        <span><span class="gauge-legend-dot c3"></span>3秒クリア</span>
-      </div>
-      <div class="gauge-list" id="gaugeList"></div>
     </div>
   </section>
 
@@ -911,14 +904,14 @@
         <fieldset>
           <legend>解答モードを選ぶ</legend>
           <div class="pill-group" id="weakModeGroup">
-            <input type="radio" name="weakMode" id="weakModeTimed7" value="timed7" checked>
+            <input type="radio" name="weakMode" id="weakModeNormal" value="normal" checked>
+            <label for="weakModeNormal">マイペース</label>
+            <input type="radio" name="weakMode" id="weakModeTimed7" value="timed7">
             <label for="weakModeTimed7">7秒</label>
             <input type="radio" name="weakMode" id="weakModeTimed5" value="timed5">
             <label for="weakModeTimed5">5秒</label>
             <input type="radio" name="weakMode" id="weakModeTimed3" value="timed3">
             <label for="weakModeTimed3">3秒</label>
-            <input type="radio" name="weakMode" id="weakModeNormal" value="normal">
-            <label for="weakModeNormal">マイペース</label>
           </div>
         </fieldset>
       </div>
@@ -1247,64 +1240,71 @@ function getAudioCtx(){
   }catch(e){ return null; }
 }
 function playCorrectSound(){
+  /* 正解＝「キラリン」。高音のベルが一瞬で上に跳ねて、きらめく倍音が重なる */
   const ctx = getAudioCtx();
   if(!ctx) return;
   try{
     const now = ctx.currentTime;
-    [ [880,0], [1320,0.09] ].forEach(([freq,offset])=>{
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now+offset);
-      gain.gain.setValueAtTime(0.0001, now+offset);
-      gain.gain.exponentialRampToValueAtTime(0.28, now+offset+0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now+offset+0.2);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now+offset);
-      osc.stop(now+offset+0.22);
-    });
+    const bell = ctx.createOscillator();
+    const bellGain = ctx.createGain();
+    bell.type = 'sine';
+    bell.frequency.setValueAtTime(1046.5, now);
+    bell.frequency.exponentialRampToValueAtTime(1568.0, now+0.07);
+    bellGain.gain.setValueAtTime(0.0001, now);
+    bellGain.gain.exponentialRampToValueAtTime(0.3, now+0.015);
+    bellGain.gain.exponentialRampToValueAtTime(0.0001, now+0.28);
+    bell.connect(bellGain).connect(ctx.destination);
+    bell.start(now); bell.stop(now+0.3);
+
+    const sparkle = ctx.createOscillator();
+    const sparkleGain = ctx.createGain();
+    sparkle.type = 'sine';
+    sparkle.frequency.setValueAtTime(2793.0, now+0.03);
+    sparkleGain.gain.setValueAtTime(0.0001, now+0.03);
+    sparkleGain.gain.exponentialRampToValueAtTime(0.12, now+0.045);
+    sparkleGain.gain.exponentialRampToValueAtTime(0.0001, now+0.22);
+    sparkle.connect(sparkleGain).connect(ctx.destination);
+    sparkle.start(now+0.03); sparkle.stop(now+0.24);
   }catch(e){}
 }
 function playWrongSound(){
+  /* 不正解＝「ポヨン」。やわらかいサイン波がゆるく弾んで沈む、バズーっとしない音 */
   const ctx = getAudioCtx();
   if(!ctx) return;
   try{
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(150, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now+0.38);
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    lfo.frequency.setValueAtTime(30, now);
-    lfoGain.gain.setValueAtTime(16, now);
-    lfo.connect(lfoGain).connect(osc.frequency);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.22, now+0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now+0.42);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(330, now);
+    osc.frequency.exponentialRampToValueAtTime(180, now+0.09);
+    osc.frequency.exponentialRampToValueAtTime(260, now+0.16);
+    osc.frequency.exponentialRampToValueAtTime(150, now+0.32);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.22, now+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now+0.36);
     osc.connect(gain).connect(ctx.destination);
-    osc.start(now); lfo.start(now);
-    osc.stop(now+0.44); lfo.stop(now+0.44);
+    osc.start(now); osc.stop(now+0.38);
   }catch(e){}
 }
 function playPerfectFanfare(){
+  /* 全問正解＝「キラキラキラ〜」。高音のきらめきが連続で駆け上がる */
   const ctx = getAudioCtx();
   if(!ctx) return;
   try{
     const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 784.00, 1046.50];
+    const notes = [1046.5, 1318.5, 1568.0, 1760.0, 2093.0, 2637.0, 3136.0];
     notes.forEach((freq,i)=>{
+      const t = now + i*0.09;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now+i*0.15);
-      gain.gain.setValueAtTime(0.0001, now+i*0.15);
-      gain.gain.exponentialRampToValueAtTime(0.24, now+i*0.15+0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now+i*0.15+0.32);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.22, t+0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t+0.3);
       osc.connect(gain).connect(ctx.destination);
-      osc.start(now+i*0.15);
-      osc.stop(now+i*0.15+0.34);
+      osc.start(t); osc.stop(t+0.32);
     });
   }catch(e){}
 }
@@ -1329,6 +1329,25 @@ function launchConfetti(){
     layer.appendChild(el);
   }
   setTimeout(()=>layer.remove(), 2700);
+}
+function launchSparkles(){
+  /* 全問正解の「キラキラキラ〜」に合わせた、きらめくスター演出 */
+  if(prefersReducedMotion()) return;
+  const symbols = ['✨','⭐','💫'];
+  const layer = document.createElement('div');
+  layer.className = 'sparkle-layer';
+  document.body.appendChild(layer);
+  for(let i=0;i<26;i++){
+    const el = document.createElement('span');
+    el.className = 'sparkle-piece';
+    el.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+    el.style.left = (Math.random()*100)+'%';
+    el.style.top = (Math.random()*70+8)+'%';
+    el.style.fontSize = (14+Math.random()*16)+'px';
+    el.style.animationDelay = (Math.random()*0.6)+'s';
+    layer.appendChild(el);
+  }
+  setTimeout(()=>layer.remove(), 1900);
 }
 
 function shuffle(arr){
@@ -1540,81 +1559,6 @@ function updateSelectionSummary(){
   } else {
     cap.hidden = true;
   }
-  renderGauges();
-}
-
-/* ---------- 仕上がり度ゲージ (per-word 7秒/3秒 clear tracking, persisted to this browser's localStorage) ----------
-   A word is marked "7秒クリア" once it has been answered correctly twice in a
-   row while in 7秒モード, and "3秒クリア" the same way for 3秒モード. The
-   streak counter resets to 0 on a wrong answer (or a timeout) in that mode,
-   but once a word is cleared it stays cleared even if missed again later —
-   it is a one-time badge, not a current-status flag. The 100語ごとのゲージ
-   on the setup screen reads this store to show how many words in each
-   100-word block have been cleared at each speed. */
-const CLEAR_STORE_KEY = 'leapClearProgress';
-const CLEAR_STREAK_GOAL = 2;
-const GAUGE_BLOCK_SIZE = 100;
-function loadClearStore(){
-  try{
-    const raw = localStorage.getItem(CLEAR_STORE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  }catch(e){ return {}; }
-}
-function saveClearStore(store){
-  try{ localStorage.setItem(CLEAR_STORE_KEY, JSON.stringify(store)); }catch(e){}
-}
-function recordClearProgress(word, mode, isCorrect){
-  if(mode!=='timed7' && mode!=='timed3') return;
-  const streakKey = mode==='timed7' ? 's7' : 's3';
-  const clearKey = mode==='timed7' ? 'c7' : 'c3';
-  const store = loadClearStore();
-  const key = String(word.no);
-  if(!store[key]) store[key] = {s7:0, c7:false, s3:0, c3:false};
-  const rec = store[key];
-  if(isCorrect){
-    rec[streakKey] = (rec[streakKey]||0) + 1;
-    if(rec[streakKey] >= CLEAR_STREAK_GOAL) rec[clearKey] = true;
-  } else {
-    rec[streakKey] = 0;
-  }
-  saveClearStore(store);
-}
-function renderGauges(){
-  const area = $('gaugeList');
-  if(!area) return;
-  const store = loadClearStore();
-  area.innerHTML = '';
-  for(let start=1; start<=TOTAL_WORDS; start+=GAUGE_BLOCK_SIZE){
-    const end = Math.min(start+GAUGE_BLOCK_SIZE-1, TOTAL_WORDS);
-    const blockSize = end-start+1;
-    let c7n = 0, c3n = 0;
-    for(let no=start; no<=end; no++){
-      const rec = store[String(no)];
-      if(rec){
-        if(rec.c7) c7n++;
-        if(rec.c3) c3n++;
-      }
-    }
-    const pct7 = Math.round((c7n/blockSize)*100);
-    const pct3 = Math.round((c3n/blockSize)*100);
-    const row = document.createElement('div');
-    row.className = 'gauge-row';
-    row.innerHTML =
-      `<span class="gauge-range-label">${start}〜${end}</span>`+
-      `<div class="gauge-pair">`+
-        `<div class="gauge-item">`+
-          `<span class="gauge-item-label">7秒</span>`+
-          `<div class="gauge-track"><div class="gauge-fill gauge-fill-7" style="width:${pct7}%"></div></div>`+
-          `<span class="gauge-item-count">${c7n}/${blockSize}</span>`+
-        `</div>`+
-        `<div class="gauge-item">`+
-          `<span class="gauge-item-label">3秒</span>`+
-          `<div class="gauge-track"><div class="gauge-fill gauge-fill-3" style="width:${pct3}%"></div></div>`+
-          `<span class="gauge-item-count">${c3n}/${blockSize}</span>`+
-        `</div>`+
-      `</div>`;
-    area.appendChild(row);
-  }
 }
 
 function pickBalancedPosition(){
@@ -1796,7 +1740,6 @@ function showCorrectAnswerCallout(){
 }
 
 function finalizeAnswer(word, isCorrect){
-  recordClearProgress(word, answerMode, isCorrect);
   if(isCorrect){
     correctCount++;
     if(isWeakMode) weakSessionCorrectOnce.add(word.no);
@@ -1926,6 +1869,7 @@ function renderResult(graduated){
     p.textContent = '全問正解！100点満点です。お見事です。';
     area.appendChild(p);
     launchConfetti();
+    launchSparkles();
     playPerfectFanfare();
     return;
   }
