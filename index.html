@@ -606,8 +606,16 @@
 
   .report-link-row{
     display:flex;
-    justify-content:flex-end;
+    gap:8px;
     margin-bottom:14px;
+  }
+  .report-link-row .btn-weak{
+    flex:1 1 0;
+    width:auto;
+  }
+  .report-link-row .btn-report{
+    flex:1 1 0;
+    text-align:center;
   }
   .btn-report{
     font:inherit;
@@ -778,14 +786,12 @@
 
   <!-- SETUP SCREEN -->
   <section id="screen-setup">
-    <div class="card weak-cta">
-      <button type="button" class="btn-weak" id="weakCtaBtn">
-        <span>🎯 苦手単語トレーニング</span>
-        <span class="weak-count" id="weakCtaCount">0語</span>
-      </button>
-    </div>
     <div class="card">
       <div class="report-link-row">
+        <button type="button" class="btn-weak" id="weakCtaBtn">
+          <span>🎯 苦手単語トレーニング</span>
+          <span class="weak-count" id="weakCtaCount">0語</span>
+        </button>
         <button type="button" class="btn-report" id="reportBtn">報告用</button>
       </div>
       <div class="field-block">
